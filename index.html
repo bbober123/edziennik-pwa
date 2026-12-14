@@ -244,8 +244,17 @@ function other(){
 }
 function filters(){modal('<div class="choose">'+cats.map((c,i)=>`<button onclick="toggleFilter(${i},this)">${c}<span style="float:right">${state.filters.includes(c)?'✓':''}</span></button>`).join('')+'<button style="text-align:center;border-top:1px solid #555" onclick="render()">OK</button></div>')}
 function toggleFilter(i,b){let c=cats[i];state.filters=state.filters.includes(c)?state.filters.filter(x=>x!==c):[...state.filters,c];b.lastElementChild.textContent=state.filters.includes(c)?'✓':'';save()}
-function editor(i=-1){let l=state.plan[day]?.[i]||{n:'',s:'08:00',e:'08:45',event:''};modal(`<h3>${i<0?'Dodaj':'Edytuj'} lekcję</h3><input aria-label="Data" id="eddate" type="date" value="${day}"><input id="edname" placeholder="Przedmiot" value="${esc(l.n)}"><input aria-label="Początek" id="eds" type="time" value="${l.s}"><input aria-label="Koniec" id="ede" type="time" value="${l.e}"><input id="lnum" type="number" min="0" placeholder="Numer lekcji (automatyczny)" value="${esc(l.number)}"><input id="lroom" placeholder="Sala" value="${esc(l.room)}"><input id="lteacher" placeholder="Nauczyciel" value="${esc(l.teacher)}"><select id="category"  aria-label="Kategoria">${cats.map((c,j)=>`<option value="${j}" ${j===(l.category||0)?'selected':''}>${c}</option>`).join('')}</select><input id="edevent"  placeholder="Wydarzenie (opcjonalnie)" value="${esc(l.event)}"><button onclick="storeLesson(${i})">Zapisz</button>${i<0?'':`<button onclick="change(${i},'cancel')">Odwołaj lekcję</button><button onclick="sub(${i})">Zastępstwo</button><button onclick="change(${i},'')">Przywróć lekcję</button><button style="color:#ff9898" onclick="change(${i},'delete')">Usuń wpis</button>`}<button onclick="dismissModal()">Anuluj</button>`)}
-function storeLesson(i){let d=eddate.value,n=edname.value.trim(),s=eds.value,e=ede.value,event=edevent.value.trim();if(!d||(!n&&!event)||!s||!e||mins(e)<=mins(s))return alert('Sprawdź dane lekcji');let old=i>=0?state.plan[day].splice(i,1)[0]:{};(state.plan[d]??=[]).push({...old,n,s,e,event,category:+category.value,number:lnum.value,room:lroom.value.trim(),teacher:lteacher.value.trim()});day=d;view='Dzień';save();render()}
+const baseWeek=Array.from({length:5},(_,i)=>'2026-12-'+(14+i))
+function dayPlan(d){
+ if(Object.hasOwn(state.plan,d))return state.plan[d]
+ const weekday=new Date(d+'T12:00:00').getDay()
+ if(!weekday||weekday===6||d>='2026-12-23'&&d<='2026-12-31')return []
+ const src=baseWeek[weekday-1]
+ return (state.plan[src]??seed[src]??[]).filter(l=>l.n&&!l.category).map(({n,s,e,room,teacher,number})=>({n,s,e,room,teacher,number,event:'',status:'',sub:''}))
+}
+function editableDay(d){return state.plan[d]??=dayPlan(d)}
+function editor(i=-1){let l=dayPlan(day)[i]||{n:'',s:'08:00',e:'08:45',event:''};modal(`<h3>${i<0?'Dodaj':'Edytuj'} lekcję</h3><input aria-label="Data" id="eddate" type="date" value="${day}"><input id="edname" placeholder="Przedmiot" value="${esc(l.n)}"><input aria-label="Początek" id="eds" type="time" value="${l.s}"><input aria-label="Koniec" id="ede" type="time" value="${l.e}"><input id="lnum" type="number" min="0" placeholder="Numer lekcji (automatyczny)" value="${esc(l.number)}"><input id="lroom" placeholder="Sala" value="${esc(l.room)}"><input id="lteacher" placeholder="Nauczyciel" value="${esc(l.teacher)}"><select id="category"  aria-label="Kategoria">${cats.map((c,j)=>`<option value="${j}" ${j===(l.category||0)?'selected':''}>${c}</option>`).join('')}</select><input id="edevent"  placeholder="Wydarzenie (opcjonalnie)" value="${esc(l.event)}"><button onclick="storeLesson(${i})">Zapisz</button>${i<0?'':`<button onclick="change(${i},'cancel')">Odwołaj lekcję</button><button onclick="sub(${i})">Zastępstwo</button><button onclick="change(${i},'')">Przywróć lekcję</button><button style="color:#ff9898" onclick="change(${i},'delete')">Usuń wpis</button>`}<button onclick="dismissModal()">Anuluj</button>`)}
+function storeLesson(i){let d=eddate.value,n=edname.value.trim(),s=eds.value,e=ede.value,event=edevent.value.trim();if(!d||(!n&&!event)||!s||!e||mins(e)<=mins(s))return alert('Sprawdź dane lekcji');let old=i>=0?editableDay(day).splice(i,1)[0]:{};(editableDay(d)).push({...old,n,s,e,event,category:+category.value,number:lnum.value,room:lroom.value.trim(),teacher:lteacher.value.trim()});day=d;view='Dzień';save();render()}
 let tap=null
 function clearTap(){if(tap)clearTimeout(tap.timer);tap=null}
 function lessonTap(i){
@@ -255,7 +264,7 @@ function lessonTap(i){
  tap={i,count,timer:setTimeout(()=>{tap=null;details(i)},360)}
 }
 function lessonMenu(i){
- let l=state.plan[day][i]
+ let l=dayPlan(day)[i]
  modal(`<div class="actions"><h3>${esc(l.n||l.event)} · ${l.s} – ${l.e}</h3>
  <button onclick="change(${i},'delete')" style="color:#ff6969">Usuń</button>
  <button onclick="sub(${i})">Zastępstwo</button>
@@ -265,13 +274,13 @@ function lessonMenu(i){
  <button onclick="dismissModal()">Anuluj</button></div>`)
 }
 function sub(i){
- let l=state.plan[day][i]
+ let l=dayPlan(day)[i]
  modal(`<h3>Zastępstwo · ${l.s} – ${l.e}</h3><input id="subname" placeholder="Nowy przedmiot" value="${esc(l.sub)}"><input id="newRoom" placeholder="Nowa sala" value="${esc(l.newRoom)}"><input id="newTeacher" placeholder="Nowy nauczyciel" value="${esc(l.newTeacher)}"><button onclick="saveSub(${i})">Zapisz zastępstwo</button><button onclick="lessonMenu(${i})">Anuluj</button>`)
 }
 function saveSub(i){
  const sub=document.getElementById('subname').value.trim()
  if(!sub)return alert('Wpisz przedmiot na zastępstwie')
- Object.assign(state.plan[day][i],{sub,newRoom:document.getElementById('newRoom').value.trim(),newTeacher:document.getElementById('newTeacher').value.trim()})
+ Object.assign(editableDay(day)[i],{sub,newRoom:document.getElementById('newRoom').value.trim(),newTeacher:document.getElementById('newTeacher').value.trim()})
  change(i,'sub')
 }
 function lessonColor(l){
@@ -279,12 +288,12 @@ function lessonColor(l){
  return l.status==='cancel'?'#260b36':typeof c==='string'?c:'#5130ad'
 }
 function details(i){
- const l=state.plan[day][i],replacement=l.status==='sub',cancelled=l.status==='cancel'
+ const l=dayPlan(day)[i],replacement=l.status==='sub',cancelled=l.status==='cancel'
  const name=l.n||l.event,subject=replacement?l.sub:name
  const month=date().toLocaleDateString('pl-PL',{day:'numeric',month:'long',year:'numeric'})
  const label=(date().toLocaleDateString('pl-PL',{weekday:'long'})+', '+month).replace(/(^| )\p{L}/gu,x=>x.toUpperCase())
  const info=(a,b)=>replacement&&b&&b!==a?(a?a+' → ':'')+b:a||'—'
- const num=l.number||(slots.indexOf(l.s)+1)||(1+state.plan[day].filter(x=>x.n&&x.s<l.s).length)
+ const num=l.number||(slots.indexOf(l.s)+1)||(1+dayPlan(day).filter(x=>x.n&&x.s<l.s).length)
  const rows=[['Numer lekcji',num],['Przedmiot',subject],['Sala',info(l.room,l.newRoom)],['Nauczyciel',info(l.teacher,l.newTeacher)],['Data i czas',day+' '+l.s+' - '+l.e]]
  if(l.event)rows.push(['Wydarzenie',l.event])
  if(cancelled)rows.push(['Status','Odwołane'])
@@ -294,7 +303,7 @@ function details(i){
 }
 function blocks(){
  const items=[]
- ;(state.plan[day]||[]).forEach((l,i)=>{
+ ;dayPlan(day).forEach((l,i)=>{
  const start=mins(l.s),end=mins(l.e)
  if(l.n&&state.filters.includes(cats[l.category||0]))items.push({l,i,start,end})
  if(l.event&&state.filters.includes(cats[1]))items.push({l,i,start,end,event:true})
@@ -316,8 +325,8 @@ function blocks(){
  return `<button class="lesson ${event?'event':''} ${changed?'changed':''} ${end-start<32?'short':''}" style="top:${start/14.4}%;height:${(end-start)/14.4}%;left:${col*w}%;width:calc(${w}% - 4px);background:${event?'#393939':lessonColor(l)}" onclick="lessonTap(${i})" aria-label="${esc(title)} ${l.s} – ${l.e}">${event?'<span class="dot">●</span>':''}<span class="lessonTitle" style="${!event&&l.status==='cancel'?'text-decoration:line-through':''}">${esc(title)}</span>${desc?`<span class="desc">Przedmiot: ${esc(desc)}</span>`:''}<small>${l.s} - ${l.e}</small></button>`
  }).join('')
 }
-function change(i,s){if(s==='delete'){if(!confirm('Usunąć lekcję?'))return;state.plan[day].splice(i,1)}else state.plan[day][i].status=s;save();render()}
-function calendar(){let d=date(),m=new Date(d);m.setDate(d.getDate()-(d.getDay()+6)%7);let week=Array.from({length:7},(_,i)=>{let x=new Date(m);x.setDate(m.getDate()+i);return `<button class="${key(x)===day?day===key(new Date())?'today sel':'sel':key(x)===key(new Date())?'today':''}" onclick="day='${key(x)}';render()">${'PWŚCPSN'[i]}<b>${x.getDate()}</b></button>`}).join('');let top=`<div class="tabs tools">${['Dzień','Tydzień','Miesiąc'].map(v=>`<button class="${v===view?'active':''}" onclick="view='${v}';render()">${v==='Tydzień'?'<i>MD+</i>':''}${v}</button>`).join('')}<button aria-label="Filtry" onclick="filters()">${icon('eye')} (${cats.filter(c=>state.filters.includes(c)).length})</button><button aria-label="Dodaj" onclick="editor()">+</button></div><div class="date"><button onclick="shift(view==='Dzień'?-1:view==='Tydzień'?-7:-30)">‹</button><span onclick="day=key(new Date());render()">${d.toLocaleDateString('pl-PL',view==='Miesiąc'?{month:'long',year:'numeric'}:{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</span><button onclick="shift(view==='Dzień'?1:view==='Tydzień'?7:30)">›</button></div>`;if(view==='Miesiąc')return top+monthPanel(d);top+=`<div class="week">${week}</div>`;if(view==='Tydzień')return top+Array.from({length:7},(_,i)=>{let x=new Date(m);x.setDate(m.getDate()+i);let k=key(x);return `<div class="notice" onclick="day='${k}';view='Dzień';render()">${x.toLocaleDateString('pl-PL')} — ${state.plan[k]?.length||0} lekcji</div>`}).join('');let lessons='<div class="lanes">'+blocks()+'</div>';return top+'<div class="all">'+(day>='2026-12-23'&&day<='2026-12-31'&&state.filters.includes(cats[2])?'<div class="holiday">Zimowa przerwa świąteczna <span class="pink">●</span></div>':'Brak wydarzeń całodniowych')+'</div><div id="timescroll" style="overflow:auto;flex:1;min-height:0"><div class="timeline">'+Array.from({length:48},(_,i)=>`<div class="tick" style="top:${i/0.48}%">${fmt(i*30)}</div>`).join('')+lessons+'<div id="now" class="now"></div></div></div>'}
+function change(i,s){if(s==='delete'){if(!confirm('Usunąć lekcję?'))return;editableDay(day).splice(i,1)}else editableDay(day)[i].status=s;save();render()}
+function calendar(){let d=date(),m=new Date(d);m.setDate(d.getDate()-(d.getDay()+6)%7);let week=Array.from({length:7},(_,i)=>{let x=new Date(m);x.setDate(m.getDate()+i);return `<button class="${key(x)===day?day===key(new Date())?'today sel':'sel':key(x)===key(new Date())?'today':''}" onclick="day='${key(x)}';render()">${'PWŚCPSN'[i]}<b>${x.getDate()}</b></button>`}).join('');let top=`<div class="tabs tools">${['Dzień','Tydzień','Miesiąc'].map(v=>`<button class="${v===view?'active':''}" onclick="view='${v}';render()">${v==='Tydzień'?'<i>MD+</i>':''}${v}</button>`).join('')}<button aria-label="Filtry" onclick="filters()">${icon('eye')} (${cats.filter(c=>state.filters.includes(c)).length})</button><button aria-label="Dodaj" onclick="editor()">+</button></div><div class="date"><button onclick="shift(view==='Dzień'?-1:view==='Tydzień'?-7:-30)">‹</button><span onclick="day=key(new Date());render()">${d.toLocaleDateString('pl-PL',view==='Miesiąc'?{month:'long',year:'numeric'}:{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</span><button onclick="shift(view==='Dzień'?1:view==='Tydzień'?7:30)">›</button></div>`;if(view==='Miesiąc')return top+monthPanel(d);top+=`<div class="week">${week}</div>`;if(view==='Tydzień')return top+Array.from({length:7},(_,i)=>{let x=new Date(m);x.setDate(m.getDate()+i);let k=key(x);return `<div class="notice" onclick="day='${k}';view='Dzień';render()">${x.toLocaleDateString('pl-PL')} — ${dayPlan(k).filter(l=>l.n).length} lekcji</div>`}).join('');let lessons='<div class="lanes">'+blocks()+'</div>';return top+'<div class="all">'+(day>='2026-12-23'&&day<='2026-12-31'&&state.filters.includes(cats[2])?'<div class="holiday">Zimowa przerwa świąteczna <span class="pink">●</span></div>':'Brak wydarzeń całodniowych')+'</div><div id="timescroll" style="overflow:auto;flex:1;min-height:0"><div class="timeline">'+Array.from({length:48},(_,i)=>`<div class="tick" style="top:${i/0.48}%">${fmt(i*30)}</div>`).join('')+lessons+'<div id="now" class="now"></div></div></div>'}
 function clock(){let age=document.querySelector('#age'),sec=Math.floor((Date.now()-updated)/1000);if(age&&sec>=10)age.textContent='Uaktualniono: '+(sec<60?sec+' s':Math.floor(sec/60)+' min')+' temu';let n=new Date(),line=document.querySelector('#now');if(line){line.style.display=key(n)===day?'block':'none';line.style.top=(n.getHours()*60+n.getMinutes()+n.getSeconds()/60)/14.4+'%'}}setInterval(clock,1000);
 const byId=id=>document.getElementById(id)
 function gradeTap(n){
@@ -473,7 +482,7 @@ const subjects=Object.keys(colors).sort((a,b)=>a.localeCompare(b,'pl'));function
  return `<div class="grade ${kind==='okresowe'?'period':''}" style="--c:${colors[n]||'#666'}" role="button" tabindex="0" onkeydown="if(event.key==='Enter')this.click()" onclick="gradeTap('${n}')"><div class="values ${g?'':'empty'}">${esc(g||'Brak ocen')}</div><footer>${n[0].toUpperCase()+n.slice(1)}</footer></div>`
  }).join('')
 }
-function settings(){return `<div class="settings"><img src="logo.png" width="56" height="56" style="border-radius:12px" alt="Logo"><h2>Ustawienia</h2><label>Imię i nazwisko<input id="pn" value="${esc(state.name)}"></label><button class="primary" onclick="state.name=pn.value.trim()||'Uczeń';save();render()">Zapisz profil</button>${gradeSettings()}${photoSettings()}<h3>Import planu</h3><input type="file" accept="image/*" multiple onchange="preview(this)"><div id="pre"></div><label>Data domyślna (gdy nie ma jej na zdjęciu)<input id="ocrdate" type="date" value="${day}"></label><button class="primary" onclick="recognizePlan()">Rozpoznaj wszystkie zdjęcia</button><p id="ocrstatus" role="status"></p><p>Sprawdź i popraw rozpoznane lekcje: data; od; do; przedmiot</p><textarea id="importtext" rows="5" placeholder="2026-12-14;08:35;09:20;biologia"></textarea><button onclick="importPlan()">Zapisz rozpoznane lekcje</button><p class="muted">Rozpoznawanie odbywa się w przeglądarce. Internet jest potrzebny do pobrania silnika OCR.</p><button onclick="backup()">Pobierz kopię danych</button><label>Przywróć kopię JSON<input type="file" accept=".json,application/json" onchange="restore(this)"></label><button onclick="go('login')">Wróć do ekranu startowego</button></div>`}
+function settings(){return `<div class="settings"><img src="logo.png" width="56" height="56" style="border-radius:12px" alt="Logo"><h2>Ustawienia</h2><label>Imię i nazwisko<input id="pn" value="${esc(state.name)}"></label><button class="primary" onclick="state.name=pn.value.trim()||'Uczeń';save();render()">Zapisz profil</button>${gradeSettings()}${photoSettings()}<h3>Plan tygodniowy</h3><p>Plan powtarza się od poniedziałku do piątku według tygodnia 14–18 grudnia 2026. Zastępstwa, odwołania i wydarzenia dotyczą tylko wybranego dnia. Dni zapisane osobno zachowują własny plan.</p><h3>Import planu</h3><input type="file" accept="image/*" multiple onchange="preview(this)"><div id="pre"></div><label>Data domyślna (gdy nie ma jej na zdjęciu)<input id="ocrdate" type="date" value="${day}"></label><button class="primary" onclick="recognizePlan()">Rozpoznaj wszystkie zdjęcia</button><p id="ocrstatus" role="status"></p><p>Sprawdź i popraw rozpoznane lekcje: data; od; do; przedmiot</p><textarea id="importtext" rows="5" placeholder="2026-12-14;08:35;09:20;biologia"></textarea><button onclick="importPlan()">Zapisz rozpoznane lekcje</button><p class="muted">Rozpoznawanie odbywa się w przeglądarce. Internet jest potrzebny do pobrania silnika OCR.</p><button onclick="backup()">Pobierz kopię danych</button><label>Przywróć kopię JSON<input type="file" accept=".json,application/json" onchange="restore(this)"></label><button onclick="go('login')">Wróć do ekranu startowego</button></div>`}
 function preview(el){ocrFiles=Array.from(el.files);let p=document.querySelector('#pre');p.replaceChildren();for(let f of el.files){let im=document.createElement('img');im.style.width='100%';im.src=URL.createObjectURL(f);im.onload=()=>URL.revokeObjectURL(im.src);p.append(im)}}const validDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&key(new Date(d+'T12:00'))===d;
 const validTime=t=>typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t);
 async function restore(input){
@@ -487,11 +496,11 @@ async function restore(input){
  localStorage.setItem('edziennik-local-v6',JSON.stringify(x));state=x;go('home')
  }catch{alert('Nie udało się przywrócić kopii. Sprawdź plik i dostępne miejsce.')}finally{input.value=''}
 }
-function importPlan(){let rows=importtext.value.trim().split('\n').map(x=>x.split(';').map(y=>y.trim()));if(rows.some(r=>!validDate(r[0])||r.length!==4||!/^\d{4}-\d{2}-\d{2}$/.test(r[0])||!/^([01]\d|2[0-3]):[0-5]\d$/.test(r[1])||!/^([01]\d|2[0-3]):[0-5]\d$/.test(r[2])||mins(r[2])<=mins(r[1])||!r[3]))return alert('Sprawdź format');if(!confirm("Zapisać lekcje? Zajęcia o tych samych godzinach zostaną zaktualizowane."))return;for(let [d,s,e,n] of rows){let a=state.plan[d]??=[];let i=a.findIndex(l=>l.s===s&&l.e===e);if(i<0)a.push({n,s,e,event:''});else if(a[i].n!==n)a[i]={...a[i],n}}day=rows[0][0];view='Dzień';save();alert('Zaimportowano plan');go('calendar')}
+function importPlan(){let rows=importtext.value.trim().split('\n').map(x=>x.split(';').map(y=>y.trim()));if(rows.some(r=>!validDate(r[0])||r.length!==4||!/^\d{4}-\d{2}-\d{2}$/.test(r[0])||!/^([01]\d|2[0-3]):[0-5]\d$/.test(r[1])||!/^([01]\d|2[0-3]):[0-5]\d$/.test(r[2])||mins(r[2])<=mins(r[1])||!r[3]))return alert('Sprawdź format');if(!confirm("Zapisać lekcje? Zajęcia o tych samych godzinach zostaną zaktualizowane."))return;for(let [d,s,e,n] of rows){let a=editableDay(d);let i=a.findIndex(l=>l.s===s&&l.e===e);if(i<0)a.push({n,s,e,event:''});else if(a[i].n!==n)a[i]={...a[i],n}}day=rows[0][0];view='Dzień';save();alert('Zaimportowano plan');go('calendar')}
 function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(state)],{type:'application/json'}));a.download='edziennik-kopia.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function render(){clearTap();let old=document.querySelector('#timescroll');if(old)scroll=old.scrollTop;if(page==='login'){app.innerHTML='<div class="login"><img src="logo.png" width="88" alt="Logo"><h1>E-dziennik</h1><p>Dane pozostają w tej przeglądarce. Dziennik działa niezależnie od szkoły. Przy pierwszym otwarciu zawiera przykładowy plan i oceny.</p><button onclick="go(\'home\')">Otwórz dziennik</button></div>';return}let content=page==='calendar'?calendar():page==='grades'?grades():page==='home'?home():page==='settings'?settings():page==='lucky'?'<div style="background:#393939;text-align:center;padding:35px"><span style="display:inline-grid;place-items:center;background:#348fbe;border-radius:50%;width:95px;height:95px;font-size:30px;color:white">18</span></div><p style="text-align:center">Przykładowy szczęśliwy numerek</p>':other();app.innerHTML=`<header><button aria-label="Menu" onclick="menu()">${icon('menu')}</button>${page==='home'?'':`<button onclick="profile()" style="display:flex;align-items:center;gap:8px;color:#ccc;text-align:left">${face}<span><b>${esc(state.name)}</b><br><span class="muted">(konto ${state.role})</span></span><span style="color:#3494c5">▼</span></button>`}</header><main style="${page==='calendar'&&view==='Dzień'?'display:flex;flex-direction:column;overflow:hidden':''}">${content}</main>${page==='calendar'?'<button class="fab" onclick="editor()">＋</button>':''}<nav>${['home','grades','calendar','messages','goals'].map(k=>`<button aria-label="${sections[k]}" class="${k===page?'active':''}" onclick="go('${k}')">${icon(k)}${badge(k)}</button>`).join('')}</nav>`;let t=document.querySelector('#timescroll');if(t){
  if(!old||old.dataset.day!==day){
- const times=(state.plan[day]||[]).map(l=>mins(l.s));
+ const times=dayPlan(day).map(l=>mins(l.s));
  scroll=times.length?Math.max(0,Math.min(...times)-9)*t.firstElementChild.offsetHeight/1440:0
  }
  t.dataset.day=day;t.scrollTop=scroll
