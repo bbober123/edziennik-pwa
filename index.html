@@ -51,7 +51,44 @@ body{height:var(--visible-height,var(--screen-height));background:#101010;
 #app{min-height:0;background:#000;overflow:hidden}
 main{width:100%;min-width:0;overflow-x:hidden;overscroll-behavior:contain}
 .modal:has(.detail){height:100%;width:100%}.importBox{border-top:0.0625rem solid #444;padding:1em 0}.importBox summary{color:var(--blue);cursor:pointer;font-size:1.15em}.postEdit{border-bottom:0.0625rem solid #555;padding:1em 0}.postEdit textarea{resize:vertical}.settings{overflow-wrap:anywhere}.settings input,.settings select{min-width:0;max-width:100%}.settings button{max-width:100%}.letter,.feed,.history{overflow-wrap:anywhere}
+
+html{font-size:clamp(100%,4.3vmin,115%);-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html.installed{font-size:clamp(110%,4.85vmin,125%)}
+html.manualSize{font-size:var(--size)}
+.settings .sizeChoice{width:100%;font-size:1rem;padding:.65rem;background:#222;color:white;border:1px solid #555;border-radius:.3rem}
+.settings .sizeLabel{display:block;margin:1em 0;line-height:1.6}
+.tools{padding-inline:1.5%}.tools button{padding-inline:1.5%;white-space:nowrap;font-size:min(.75rem,3.55vw)}
+.date{padding-inline:3%;font-size:min(.875rem,4vw)}
+.week b{width:min(2rem,11vw);height:min(2rem,11vw);line-height:min(2rem,11vw)}
+.segment{width:max(68%,min(94%,15rem))}.grade .values{font-size:min(1.3125rem,5.8vw);word-spacing:min(.56rem,2vw)}
+header button:nth-child(2){min-width:0;overflow-wrap:anywhere}header button:nth-child(2)>span{min-width:0}
+header button:nth-child(2) b{display:inline-block;max-width:60vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle}
+.history strong{min-width:min(4.625rem,22vw)}
+.detail header{gap:min(.75rem,2vw)}.detail header span{margin-left:1%;font-size:min(.875rem,4vw)}
+.lanes .lesson{font-size:min(.75rem,3.65vw)}
+@media(max-height:36em){.week{height:auto}.week button{padding-block:0}.week b{margin-top:0}.tools,.date{height:auto}}
 </style><div id="app"></div><script>
+const sizes=['auto','100','110','120','130','140']
+let sizeMode='auto'
+function applySize(mode){
+ sizeMode=sizes.includes(mode)?mode:'auto'
+ const el=document.documentElement
+ if(!el)return
+ const timeline=document.querySelector('#timescroll'),fraction=timeline?timeline.scrollTop/timeline.scrollHeight:0
+ el.classList.toggle('installed',!!navigator.standalone||window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches)
+ el.classList.toggle('manualSize',sizeMode!=='auto')
+ el.style.setProperty('--size',sizeMode==='auto'?'100%':sizeMode+'%')
+ if(timeline)timeline.scrollTop=fraction*timeline.scrollHeight
+}
+function changeSize(mode){
+ applySize(mode)
+ try{localStorage.setItem('edziennik-scale',sizeMode)}catch{alert('Nie udało się zapisać ustawienia rozmiaru.')}
+}
+try{sizeMode=localStorage.getItem('edziennik-scale')||'auto'}catch{}
+applySize(sizeMode)
+function sizeOptions(){
+ return `<label class="sizeLabel">Rozmiar interfejsu<select class="sizeChoice" onchange="changeSize(this.value)">${sizes.map(v=>`<option value="${v}" ${sizeMode===v?'selected':''}>${v==='auto'?'Automatyczny':v+'%'}</option>`).join('')}</select></label>`
+}
 const colors={'biologia':'#efb35d','informatyka':'#d32c1c','język polski':'#5130ad','język angielski':'#ff521e','edukacja dla bezpieczeństwa':'#29418f','lokalne sieci komputerowe':'#8016a0','urządzenia techniki komputerowej':'#8016a0','systemy operacyjne':'#1c9aaa','pracownia systemów operacyjnych':'#bd0948','język niemiecki':'#4ba51c','matematyka':'#982b83','wychowanie fizyczne':'#ff9800','geografia':'#e56317','religia':'#ed1261','godzina wychowawcza':'#4daac1','biznes i zarządzanie':'#b0c74c','filozofia':'#1c9aaa','etyka':'#efa500','historia':'#19398d'};const slots=['07:45','08:35','09:25','10:25','11:15','12:05','13:10','14:10','15:00','15:50','16:40'];const mins=s=>+s.slice(0,2)*60 + +s.slice(3);const fmt=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');const make=(n,i,event='',status='',sub='')=>({n,s:slots[i],e:fmt(mins(slots[i])+45),event,status,sub});const seed={'2026-12-14':[make('biologia',1,'poprawa pracy pisemnej'),make('informatyka',2),make('informatyka',3),make('język polski',4),make('język polski',5,'Sprawdzian'),{...make('język angielski',6,'','sub','język polski'),room:'47',newRoom:'232',teacher:'Nauczyciel A',newTeacher:'Nauczyciel B'},make('edukacja dla bezpieczeństwa',7),make('lokalne sieci komputerowe',8,'','cancel')],'2026-12-15':[make('pracownia systemów operacyjnych',0),make('pracownia systemów operacyjnych',1),make('systemy operacyjne',2),make('systemy operacyjne',3),make('geografia',4)],'2026-12-16':[make('',0,'Kartkówka: język angielski'),make('religia',1),make('język angielski',2),make('geografia',3),make('wychowanie fizyczne',4,'Kartkówka: język niemiecki'),make('język niemiecki',5),make('godzina wychowawcza',6),make('matematyka',7),make('biznes i zarządzanie',8,'Praca długoterminowa'),make('filozofia',9),make('lokalne sieci komputerowe',10)],'2026-12-17':['język angielski','matematyka','wychowanie fizyczne','wychowanie fizyczne','matematyka'].map((n,i)=>make(n,i)),'2026-12-18':[make('systemy operacyjne',0),make('urządzenia techniki komputerowej',1,'Inne: systemy operacyjne'),make('język niemiecki',2),make('biologia',3,'Sprawdzian'),make('urządzenia techniki komputerowej',4)]};const cats=['Plan lekcji','Terminarz','Dni wolne szkoły','Nieobecności nauczyciela','Zindywidualizowana ścieżka kształcenia','Nauczanie indywidualne','Zajęcia dodatkowe','Zdarzenia własne','Lekcje online','Ramowy plan dnia','Posiłki'];let state={name:'Uczeń',role:'rodzica',plan:seed,filters:cats.filter((_,i)=>i!==3),grades:{'1-bieżące':{'biologia':'nb + bz + …','biznes i zarządzanie':'np 1 5','edukacja dla bezpieczeństwa':'4+ 5','filozofia':'4 4+ 4-','geografia':'2+ np np 2 …','historia':'1 nb 1 1 …','informatyka':'6 5 5* + …'}}};try{Object.assign(state,JSON.parse(localStorage.getItem('edziennik-local-v6')||'{}'))}catch{}
 function save(){try{localStorage.setItem('edziennik-local-v6',JSON.stringify(state))}catch{alert('Przeglądarka blokuje zapis lokalny.')}}const app=document.querySelector('#app');let page='home',day=new Date().toLocaleDateString('sv-SE'),view='Dzień',period=1,kind='bieżące',scroll=720;const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const key=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const date=()=>new Date(day+'T12:00:00');function shift(n){let d=date();if(Math.abs(n)===30){
  const target=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+Math.sign(n));
@@ -490,7 +527,7 @@ const subjects=Object.keys(colors).sort((a,b)=>a.localeCompare(b,'pl'));function
  return `<div class="grade ${kind==='okresowe'?'period':''}" style="--c:${colors[n]||'#666'}" role="button" tabindex="0" onkeydown="if(event.key==='Enter')this.click()" onclick="gradeTap('${n}')"><div class="values ${g?'':'empty'}">${esc(g||'Brak ocen')}</div><footer>${n[0].toUpperCase()+n.slice(1)}</footer></div>`
  }).join('')
 }
-function settings(){return `<div class="settings"><img src="logo.png" width="56" height="56" style="border-radius:12px" alt="Logo"><h2>Ustawienia</h2><label>Imię i nazwisko<input id="pn" value="${esc(state.name)}"></label><button class="primary" onclick="state.name=pn.value.trim()||'Uczeń';save();render()">Zapisz profil</button>${gradeSettings()}${photoSettings()}<h3>Plan tygodniowy</h3><p>Plan powtarza się od poniedziałku do piątku według tygodnia 14–18 grudnia 2026. Zastępstwa, odwołania i wydarzenia dotyczą tylko wybranego dnia. Dni zapisane osobno zachowują własny plan.</p><h3>Import planu</h3><input type="file" accept="image/*" multiple onchange="preview(this)"><div id="pre"></div><label>Data domyślna (gdy nie ma jej na zdjęciu)<input id="ocrdate" type="date" value="${day}"></label><button class="primary" onclick="recognizePlan()">Rozpoznaj wszystkie zdjęcia</button><p id="ocrstatus" role="status"></p><p>Sprawdź i popraw rozpoznane lekcje: data; od; do; przedmiot</p><textarea id="importtext" rows="5" placeholder="2026-12-14;08:35;09:20;biologia"></textarea><button onclick="importPlan()">Zapisz rozpoznane lekcje</button><p class="muted">Rozpoznawanie odbywa się w przeglądarce. Internet jest potrzebny do pobrania silnika OCR.</p><button onclick="backup()">Pobierz kopię danych</button><label>Przywróć kopię JSON<input type="file" accept=".json,application/json" onchange="restore(this)"></label><button onclick="go('login')">Wróć do ekranu startowego</button></div>`}
+function settings(){return `<div class="settings"><img src="logo.png" width="56" height="56" style="border-radius:12px" alt="Logo"><h2>Ustawienia</h2>${sizeOptions()}<label>Imię i nazwisko<input id="pn" value="${esc(state.name)}"></label><button class="primary" onclick="state.name=pn.value.trim()||'Uczeń';save();render()">Zapisz profil</button>${gradeSettings()}${photoSettings()}<h3>Plan tygodniowy</h3><p>Plan powtarza się od poniedziałku do piątku według tygodnia 14–18 grudnia 2026. Zastępstwa, odwołania i wydarzenia dotyczą tylko wybranego dnia. Dni zapisane osobno zachowują własny plan.</p><h3>Import planu</h3><input type="file" accept="image/*" multiple onchange="preview(this)"><div id="pre"></div><label>Data domyślna (gdy nie ma jej na zdjęciu)<input id="ocrdate" type="date" value="${day}"></label><button class="primary" onclick="recognizePlan()">Rozpoznaj wszystkie zdjęcia</button><p id="ocrstatus" role="status"></p><p>Sprawdź i popraw rozpoznane lekcje: data; od; do; przedmiot</p><textarea id="importtext" rows="5" placeholder="2026-12-14;08:35;09:20;biologia"></textarea><button onclick="importPlan()">Zapisz rozpoznane lekcje</button><p class="muted">Rozpoznawanie odbywa się w przeglądarce. Internet jest potrzebny do pobrania silnika OCR.</p><button onclick="backup()">Pobierz kopię danych</button><label>Przywróć kopię JSON<input type="file" accept=".json,application/json" onchange="restore(this)"></label><button onclick="go('login')">Wróć do ekranu startowego</button></div>`}
 function preview(el){ocrFiles=Array.from(el.files);let p=document.querySelector('#pre');p.replaceChildren();for(let f of el.files){let im=document.createElement('img');im.style.width='100%';im.src=URL.createObjectURL(f);im.onload=()=>URL.revokeObjectURL(im.src);p.append(im)}}const validDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&key(new Date(d+'T12:00'))===d;
 const validTime=t=>typeof t==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t);
 async function restore(input){
@@ -552,6 +589,7 @@ async function recognizePlan(){if(ocrBusy)return;if(!ocrFiles.length)return aler
    settled=setTimeout(measure,300)
  }
  measure()
+ window.addEventListener('pageshow',()=>applySize(sizeMode))
  for(const event of ['resize','orientationchange','pageshow'])window.addEventListener(event,refresh)
  viewport?.addEventListener('resize',refresh)
  document.addEventListener('visibilitychange',refresh)
