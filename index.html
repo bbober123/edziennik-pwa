@@ -331,6 +331,23 @@ function entries(n,k=period+'-'+kind){
  if(Array.isArray(rows)&&rows.every(r=>r&&['mark','date','teacher','note'].every(f=>typeof r[f]==='string'))&&rows.map(r=>r.mark).join(' ')===text)return rows
  return text.split(/\s+/).filter(m=>m&&!/^[.…]+$/.test(m)).map(mark=>({mark,date:'',teacher:'',note:''}))
 }
+function gradePreview(rows){
+ if(rows.length<=4)return rows.map(r=>r.mark).join(' ')
+ const dated=[]
+ for(const [index,r] of rows.entries()){
+ const match=r.date.trim().match(/^(\d{1,2})[./-](\d{1,2})(?:[./-](\d{4}))?\.?$/)
+ if(!match)continue
+ const [,d,m,y]=match.map(Number)
+ if(m<1||m>12||d<1||d>31)continue
+ dated.push({index,r,d,m,y})
+ }
+ const year=Math.max(0,...dated.filter(x=>x.y).map(x=>x.y-(x.m<9)))
+ const stamp=x=>((x.y||year+(x.m<9))*12+x.m)*32+x.d
+ const sorted=dated.slice().sort((a,b)=>stamp(b)-stamp(a))
+ const ordered=rows.slice()
+ dated.forEach((x,i)=>ordered[x.index]=sorted[i].r)
+ return ordered.slice(0,4).map(r=>r.mark).join(' ')+' …'
+}
 function gradeDetails(n){
  const rows=entries(n)
  modal(`<section class="detail history"><header><button aria-label="Wróć" onclick="dismissModal()">‹</button><span>${esc(n)} - Okres ${period}</span></header>
@@ -341,7 +358,7 @@ function gradeForm(rows,target){
 }
 function addRow(target){
  const el=byId(target),tmp=document.createElement('div')
- tmp.id='tmpGrade';el.append(tmp);gradeForm([{}],'tmpGrade');tmp.replaceWith(tmp.firstChild);el.lastElementChild.firstChild.focus()
+ tmp.id='tmpGrade';el.append(tmp);gradeForm([{}],'tmpGrade');const row=tmp.firstChild;tmp.replaceWith(row);if(target==='gradeFields')el.prepend(row);row.firstChild.focus()
 }
 function saveRows(n,k,rows){
  if(!state.gradeRows||typeof state.gradeRows!=='object'||Array.isArray(state.gradeRows))state.gradeRows={}
@@ -452,7 +469,7 @@ const subjects=Object.keys(colors).sort((a,b)=>a.localeCompare(b,'pl'));function
  const list=kind==='okresowe'?['średnie ocen',...subjects]:subjects
  return `<div class="bar periods">${[1,2].map(p=>`<button style="flex:1" class="${p===period?'selected':''}" onclick="period=${p};render()">Okres ${p}</button>`).join('')}</div>
  <div class="tabs segment">${['bieżące','okresowe'].map(k=>`<button style="flex:1;${kind===k?'background:#398fc4;color:white':''}" onclick="kind='${k}';render()">Oceny ${k}</button>`).join('')}</div>`+list.map(n=>{
- let g=state.grades[period+'-'+kind]?.[n]
+ let g=gradePreview(entries(n))
  return `<div class="grade ${kind==='okresowe'?'period':''}" style="--c:${colors[n]||'#666'}" role="button" tabindex="0" onkeydown="if(event.key==='Enter')this.click()" onclick="gradeTap('${n}')"><div class="values ${g?'':'empty'}">${esc(g||'Brak ocen')}</div><footer>${n[0].toUpperCase()+n.slice(1)}</footer></div>`
  }).join('')
 }
@@ -503,4 +520,5 @@ async function recognizePlan(){if(ocrBusy)return;if(!ocrFiles.length)return aler
  worker=await Tesseract.createWorker('pol+eng',1,{logger:m=>{status.textContent='Rozpoznawanie: '+Math.round((m.progress||0)*100)+'%'}});let rows=[],raw=[];for(let f of ocrFiles){let r=await worker.recognize(f);raw.push(r.data.text);rows.push(...parsePhoto(r.data.text,fallback));}target.value=[...new Set(rows)].join('\n');status.textContent='Rozpoznano '+new Set(rows).size+' lekcji. Sprawdź daty i przedmioty przed zapisaniem.';let details=document.createElement('details');let title=document.createElement('summary');title.textContent='Pełny odczyt zdjęć';let pre=document.createElement('pre');pre.style.whiteSpace='pre-wrap';pre.textContent=raw.join('\n\n');details.append(title,pre);status.after(details);
  }catch(e){status.textContent='Nie udało się rozpoznać zdjęć. Sprawdź internet lub spróbuj ponownie.';}finally{if(worker)await worker.terminate();ocrBusy=false;}}
 </script><script>if("serviceWorker" in navigator && location.protocol!=="file:"){navigator.serviceWorker.register("./sw.js").catch(console.warn)}</script></html>
+
 
