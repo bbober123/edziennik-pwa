@@ -72,6 +72,7 @@ body{margin:0;width:100%;height:100vh;height:100dvh;height:var(--visible-height,
 #app{width:100%;max-width:none;height:100%;min-height:0;margin:0;display:flex;flex-direction:column}
 #app>header,#app>nav{flex-shrink:0}
 #app>main{flex:1 1 0;min-height:0;min-width:0;overflow:auto;overflow-x:hidden}
+ .mailHead{height:3.1rem;flex-shrink:0;justify-content:flex-start;gap:.5rem;padding:0 .6rem;color:#fff}.mailHead>span{font-size:1.05rem;white-space:nowrap;flex:1}.mailHead button{padding:.35rem;color:#3494c5}.mailTools{display:flex;align-items:center;gap:.15rem}.mailTools button{position:relative;padding:.25rem}.mailTools .premiumMail{color:#999}.premiumMail i{position:absolute;top:-.65rem;left:50%;transform:translateX(-50%);background:#348fbe;color:white;font: bold .55rem Arial;padding:.15rem .25rem;border-radius:.15rem}.mailDetail{background:#000;color:#fff;font-size:.95rem;line-height:1.35;overflow:auto}.mailSender,.mailSubject,.mailBody{padding:1.15rem 8.5%}.mailSender,.mailSubject{border-bottom:1px solid #555}.mailSender span{color:#3494c5}.mailSubject small{display:block;color:#999;font-size:.85rem}.mailBody{white-space:pre-wrap;overflow-wrap:anywhere;padding-top:1.2rem}@media(max-width:350px){.mailHead{gap:0;padding:0 .2rem}.mailTools{gap:0}.mailTools button{padding:.15rem}}
 </style><div id="app"></div><script>
 const sizeMode='auto'
 function applySize(){document.documentElement.classList.remove('installed','manualSize');document.documentElement.style.removeProperty('--size')}
@@ -126,9 +127,14 @@ function importedMail(){
  return imported(id).map((r,i)=>[r.who,r.title,r.body].join(' ').toLowerCase().includes(query.toLowerCase())?`<button class="letter ${!sent&&!r.read?'unread':''}" onclick="showPost('${id}',${i})"><small>${esc(r.date)} 〉</small><b>${esc(r.who)}</b><p>${esc(r.title)}</p><div>${esc(r.body)}</div></button>`:'').join('')
 }
 function showPost(id,i){
- const list=imported(id),r=list[i]
- r.read=true;state[id]=list;save();render()
- modal(`<small>${esc(r.date)}</small><h3>${esc(r.who)}</h3><b>${esc(r.title)}</b><p style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(r.body)}</p><button onclick="dismissModal()">Wróć</button><button onclick="if(confirm('Usunąć wpis?')){state['${id}'].splice(${i},1);save();render()}">Usuń wpis</button>`)
+ const list=imported(id),r=list[i];r.read=true;state[id]=list;save();mailDetail(r,id,i)
+}
+function mailDetail(r,id,i){
+ const glyph=(d)=>'<svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="'+d+'"/></svg>';
+ app.innerHTML=`<header class="mailHead"><button aria-label="Wróć" onclick="go('messages')">${glyph('M15 3 6 12l9 9 2-2-7-7 7-7z')}</button><span>Wiadomość</span><div class="mailTools"><button class="premiumMail" onclick="modal('Funkcja niedostępna w wersji lokalnej')"><i>MD+</i>${icon('rem')}</button><button class="premiumMail" onclick="modal('Funkcja niedostępna w wersji lokalnej')"><i>MD+</i>${glyph('M8 2h8v9l4 4v2h-7v5h-2v-5H4v-2l4-4z')}</button><button id="copyMail" aria-label="Kopiuj">${glyph('M7 6h15v16H7zm2 2v12h11V8zM2 2h15v2H4v14H2z')}</button><button id="deleteMail" aria-label="Usuń">${glyph('M5 6h14v16H5zM3 3h18v2H3zM9 1h6v2H9z')}</button><button id="replyMail" aria-label="Odpowiedz">${glyph('M10 3 1 11l9 8v-5c6 0 10 2 13 6-1-9-5-13-13-13z')}</button></div></header><main class="mailDetail"><div class="mailSender">${id==='sent'?'Do:':'Od:'} <span>${esc(r.who)}</span></div><div class="mailSubject"><b>${esc(r.title)}</b><small>${esc(r.date)}</small></div><div class="mailBody">${esc(r.body)}</div></main>`;
+ document.getElementById('copyMail').onclick=async()=>{try{await navigator.clipboard.writeText(r.body);modal('Skopiowano treść')}catch{modal('Nie udało się skopiować treści')}};
+ document.getElementById('deleteMail').onclick=()=>{if(!confirm('Usunąć wiadomość lokalnie?'))return;if(id==='sample'){state.deletedMail=[...(state.deletedMail||[]),i]}else{state[id].splice(i,1)}save();go('messages')};
+ document.getElementById('replyMail').onclick=()=>draft();
 }
 async function scanPosts(worker,file,id){
  const img=await createImageBitmap(file),w=1000,h=Math.round(img.height*w/img.width)
@@ -196,16 +202,13 @@ const inbox=[
 ]
 let sent=false,query=''
 function unread(i){return !(Array.isArray(state.readMail)?state.readMail:[1,3]).includes(i)}
-function countMail(){return imported("received").filter(r=>!r.read).length+inbox.filter((_,i)=>unread(i)).length}
+function countMail(){return imported("received").filter(r=>!r.read).length+inbox.filter((_,i)=>unread(i)&&!(state.deletedMail||[]).includes(i)).length}
 function mailRows(){
- const rows=inbox.map(([who,title,body,date],i)=>[who,title,body].join(' ').toLocaleLowerCase('pl').includes(query.toLocaleLowerCase('pl'))?`<button class="letter ${unread(i)?'unread':''}" onclick="openMail(${i})"><small>${date} 〉</small><b>${who}</b><p>${title}</p><div>${body}</div></button>`:'').join('')
+ const rows=inbox.map(([who,title,body,date],i)=>!(state.deletedMail||[]).includes(i)&&[who,title,body].join(' ').toLocaleLowerCase('pl').includes(query.toLocaleLowerCase('pl'))?`<button class="letter ${unread(i)?'unread':''}" onclick="openMail(${i})"><small>${date} 〉</small><b>${who}</b><p>${title}</p><div>${body}</div></button>`:'').join('')
  return importedMail()+(sent?'':rows)||'<center>Brak wyników</center>'
 }
 function openMail(i){
- const [who,title,body,date]=inbox[i]
- state.readMail=inbox.map((_,j)=>j).filter(j=>!unread(j)||i===j)
- save();render()
- modal(`<small>${date}</small><h3>${who}</h3><b>${title}</b><p>${body}</p><button onclick="dismissModal()">Wróć</button>`)
+ const [who,title,body,date]=inbox[i];state.readMail=inbox.map((_,j)=>j).filter(j=>!unread(j)||i===j);save();mailDetail({who,title,body,date},'sample',i)
 }
 function messages(){
  return `<div class="bar periods">${['Odebrane ('+countMail()+')','Wysłane'].map((t,i)=>`<button style="flex:1" class="${sent===!!i?'selected':''}" onclick="sent=${!!i};query='';render()">${t}</button>`).join('')}</div>`+(sent&&!imported('sent').length?`<div class="blank"><svg viewBox="0 0 100 120" fill="none" stroke="currentColor" stroke-width="6"><path d="M8 12H54L82 40V110H8Z M54 12V40H82 M21 55q7 13 14 0 M49 55q7 13 14 0 M42 76v6"/></svg><p>Wiadomości:<br>Brak danych do wyświetlenia</p></div>`:`<input type="search" class="search" value="${esc(query)}" placeholder="⚲  Szukaj w wiadomościach" oninput="query=this.value;document.getElementById('letters').innerHTML=mailRows()"><div id="letters">${mailRows()}</div>`)+`<button class="fab" onclick="draft()">＋</button>`
