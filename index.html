@@ -593,6 +593,6 @@ async function recognizePlan(){if(ocrBusy)return;if(!ocrFiles.length)return aler
  viewport?.addEventListener('resize',refresh)
  document.addEventListener('visibilitychange',refresh)
 })()
-</script><script>if("serviceWorker"  in navigator && location.protocol!=="file:"){navigator.serviceWorker.register("./sw.js").catch(console.warn)}</script></html>
+</script><script>if("serviceWorker"  in navigator && location.protocol!=="file:"){navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(r=>r.update()).catch(console.warn)}</script></html>
 
 
