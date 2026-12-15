@@ -67,28 +67,16 @@ header button:nth-child(2) b{display:inline-block;max-width:60vw;overflow:hidden
 .detail header{gap:min(.75rem,2vw)}.detail header span{margin-left:1%;font-size:min(.875rem,4vw)}
 .lanes .lesson{font-size:min(.75rem,3.65vw)}
 @media(max-height:36em){.week{height:auto}.week button{padding-block:0}.week b{margin-top:0}.tools,.date{height:auto}}
+html,html.installed,html.manualSize{font-size:100%;width:100%;height:100%;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;width:100%;height:100vh;height:100dvh;height:var(--visible-height,100dvh);overflow:hidden;box-sizing:border-box}
+#app{width:100%;max-width:none;height:100%;min-height:0;margin:0;display:flex;flex-direction:column}
+#app>header,#app>nav{flex-shrink:0}
+#app>main{flex:1 1 0;min-height:0;min-width:0;overflow:auto;overflow-x:hidden}
 </style><div id="app"></div><script>
-const sizes=['auto','100','110','120','130','140']
-let sizeMode='auto'
-function applySize(mode){
- sizeMode=sizes.includes(mode)?mode:'auto'
- const el=document.documentElement
- if(!el)return
- const timeline=document.querySelector('#timescroll'),fraction=timeline?timeline.scrollTop/timeline.scrollHeight:0
- el.classList.toggle('installed',!!navigator.standalone||window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches)
- el.classList.toggle('manualSize',sizeMode!=='auto')
- el.style.setProperty('--size',sizeMode==='auto'?'100%':sizeMode+'%')
- if(timeline)timeline.scrollTop=fraction*timeline.scrollHeight
-}
-function changeSize(mode){
- applySize(mode)
- try{localStorage.setItem('edziennik-scale',sizeMode)}catch{alert('Nie udało się zapisać ustawienia rozmiaru.')}
-}
-try{sizeMode=localStorage.getItem('edziennik-scale')||'auto'}catch{}
-applySize(sizeMode)
-function sizeOptions(){
- return `<label class="sizeLabel">Rozmiar interfejsu<select class="sizeChoice" onchange="changeSize(this.value)">${sizes.map(v=>`<option value="${v}" ${sizeMode===v?'selected':''}>${v==='auto'?'Automatyczny':v+'%'}</option>`).join('')}</select></label>`
-}
+const sizeMode='auto'
+function applySize(){document.documentElement.classList.remove('installed','manualSize');document.documentElement.style.removeProperty('--size')}
+function sizeOptions(){return '<p class="sizeLabel">Rozmiar interfejsu: automatyczny (100%)</p>'}
+applySize()
 const colors={'biologia':'#efb35d','informatyka':'#d32c1c','język polski':'#5130ad','język angielski':'#ff521e','edukacja dla bezpieczeństwa':'#29418f','lokalne sieci komputerowe':'#8016a0','urządzenia techniki komputerowej':'#8016a0','systemy operacyjne':'#1c9aaa','pracownia systemów operacyjnych':'#bd0948','język niemiecki':'#4ba51c','matematyka':'#982b83','wychowanie fizyczne':'#ff9800','geografia':'#e56317','religia':'#ed1261','godzina wychowawcza':'#4daac1','biznes i zarządzanie':'#b0c74c','filozofia':'#1c9aaa','etyka':'#efa500','historia':'#19398d'};const slots=['07:45','08:35','09:25','10:25','11:15','12:05','13:10','14:10','15:00','15:50','16:40'];const mins=s=>+s.slice(0,2)*60 + +s.slice(3);const fmt=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');const make=(n,i,event='',status='',sub='')=>({n,s:slots[i],e:fmt(mins(slots[i])+45),event,status,sub});const seed={'2026-12-14':[make('biologia',1,'poprawa pracy pisemnej'),make('informatyka',2),make('informatyka',3),make('język polski',4),make('język polski',5,'Sprawdzian'),{...make('język angielski',6,'','sub','język polski'),room:'47',newRoom:'232',teacher:'Nauczyciel A',newTeacher:'Nauczyciel B'},make('edukacja dla bezpieczeństwa',7),make('lokalne sieci komputerowe',8,'','cancel')],'2026-12-15':[make('pracownia systemów operacyjnych',0),make('pracownia systemów operacyjnych',1),make('systemy operacyjne',2),make('systemy operacyjne',3),make('geografia',4)],'2026-12-16':[make('',0,'Kartkówka: język angielski'),make('religia',1),make('język angielski',2),make('geografia',3),make('wychowanie fizyczne',4,'Kartkówka: język niemiecki'),make('język niemiecki',5),make('godzina wychowawcza',6),make('matematyka',7),make('biznes i zarządzanie',8,'Praca długoterminowa'),make('filozofia',9),make('lokalne sieci komputerowe',10)],'2026-12-17':['język angielski','matematyka','wychowanie fizyczne','wychowanie fizyczne','matematyka'].map((n,i)=>make(n,i)),'2026-12-18':[make('systemy operacyjne',0),make('urządzenia techniki komputerowej',1,'Inne: systemy operacyjne'),make('język niemiecki',2),make('biologia',3,'Sprawdzian'),make('urządzenia techniki komputerowej',4)]};const cats=['Plan lekcji','Terminarz','Dni wolne szkoły','Nieobecności nauczyciela','Zindywidualizowana ścieżka kształcenia','Nauczanie indywidualne','Zajęcia dodatkowe','Zdarzenia własne','Lekcje online','Ramowy plan dnia','Posiłki'];let state={name:'Uczeń',role:'rodzica',plan:seed,filters:cats.filter((_,i)=>i!==3),grades:{'1-bieżące':{'biologia':'nb + bz + …','biznes i zarządzanie':'np 1 5','edukacja dla bezpieczeństwa':'4+ 5','filozofia':'4 4+ 4-','geografia':'2+ np np 2 …','historia':'1 nb 1 1 …','informatyka':'6 5 5* + …'}}};try{Object.assign(state,JSON.parse(localStorage.getItem('edziennik-local-v6')||'{}'))}catch{}
 function save(){try{localStorage.setItem('edziennik-local-v6',JSON.stringify(state))}catch{alert('Przeglądarka blokuje zapis lokalny.')}}const app=document.querySelector('#app');let page='home',day=new Date().toLocaleDateString('sv-SE'),view='Dzień',period=1,kind='bieżące',scroll=720;const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const key=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;const date=()=>new Date(day+'T12:00:00');function shift(n){let d=date();if(Math.abs(n)===30){
  const target=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+Math.sign(n));
@@ -579,7 +567,7 @@ async function recognizePlan(){if(ocrBusy)return;if(!ocrFiles.length)return aler
  let frame,settled
  function measure(){
    if(viewport&&Math.abs(viewport.scale-1)>0.01)return
-   const h=viewport?.height||window.innerHeight
+   const h=window.innerHeight || viewport?.height
    if(h>0)root.style.setProperty('--visible-height',h+'px')
  }
  function refresh(){
