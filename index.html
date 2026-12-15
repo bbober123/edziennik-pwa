@@ -73,6 +73,7 @@ body{margin:0;width:100%;height:100vh;height:100dvh;height:var(--visible-height,
 #app>header,#app>nav{flex-shrink:0}
 #app>main{flex:1 1 0;min-height:0;min-width:0;overflow:auto;overflow-x:hidden}
  .mailHead{height:3.1rem;flex-shrink:0;justify-content:flex-start;gap:.5rem;padding:0 .6rem;color:#fff}.mailHead>span{font-size:1.05rem;white-space:nowrap;flex:1}.mailHead button{padding:.35rem;color:#3494c5}.mailTools{display:flex;align-items:center;gap:.15rem}.mailTools button{position:relative;padding:.25rem}.mailTools .premiumMail{color:#999}.premiumMail i{position:absolute;top:-.65rem;left:50%;transform:translateX(-50%);background:#348fbe;color:white;font: bold .55rem Arial;padding:.15rem .25rem;border-radius:.15rem}.mailDetail{background:#000;color:#fff;font-size:.95rem;line-height:1.35;overflow:auto}.mailSender,.mailSubject,.mailBody{padding:1.15rem 8.5%}.mailSender,.mailSubject{border-bottom:1px solid #555}.mailSender span{color:#3494c5}.mailSubject small{display:block;color:#999;font-size:.85rem}.mailBody{white-space:pre-wrap;overflow-wrap:anywhere;padding-top:1.2rem}@media(max-width:350px){.mailHead{gap:0;padding:0 .2rem}.mailTools{gap:0}.mailTools button{padding:.15rem}}
+ .feed{gap:.75rem;padding:1rem .75rem;border-bottom:1px solid #444;font-size:.875rem;font-weight:400;line-height:1.35}.feed .face{width:2.65rem;height:2.65rem}.feed article{font-weight:400}.feed article b{font-weight:600}.feedMeta{color:#ccc;font-weight:400}.feedMeta span{font-size:.75rem;color:#aaa}.feed p.feedTitle{margin:.5rem 0 0;font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.feed .paper{box-shadow:none;margin-top:.55rem;padding:.65rem .75rem;border-radius:.35rem;font-weight:400}.importedPaper{white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.feed .mark{margin-top:.55rem;padding:.65rem .8rem;gap:.8rem;box-shadow:none;font-weight:400}.importedMark div{min-width:0;overflow-wrap:anywhere}.importedSub{border-left:4px solid #eee!important;background:#5130ad}
 </style><div id="app"></div><script>
 const sizeMode='auto'
 function applySize(){document.documentElement.classList.remove('installed','manualSize');document.documentElement.style.removeProperty('--size')}
@@ -256,8 +257,14 @@ function addProfile(){
 }
 let hiddenFeed=false, updated=Date.now()
 function home(){
- let posts=imported('feed').map((r,i)=>`<div class="feed" onclick="showPost('feed',${i})">${face}<article><b>${esc(r.who)}</b> · ${esc(r.date)}<p>${esc(r.title)}</p><div class="paper" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(r.body)}</div></article></div>`)
+ let posts=imported('feed').map((r,i)=>{
+ const grade=/dodano ocenę/i.test(r.title), sub=/zastępstwo/i.test(r.title), parts=r.body.split(/\s+[—–]\s+/), mark=parts[0].trim();
+ const card=grade&&/^(?:[1-6][+*−-]?|nb|np|bz|[+-])$/i.test(mark)?`<div class="mark importedMark"><strong>${esc(mark)}</strong><div><b>${esc(parts[1]||'Ocena')}</b><br>${esc(parts.slice(2).join(' — '))}</div></div>`:`<div class="paper importedPaper ${sub?'importedSub':''}">${esc(r.body)}</div>`;
+ return `<div class="feed importedFeed" onclick="showPost('feed',${i})">${face}<article><div class="feedMeta"><b>${esc(r.who)}</b><span> · ${esc(r.date)}</span></div><p class="feedTitle">${esc(r.title)}</p>${card}</article></div>`
+ })
+
  const add=(time,body)=>posts.push(`<div class="feed">${face}<article><b>${esc(state.name.split(' ')[0])}</b>　·　${time}<p>${body}</p></article></div>`)
+ if(!posts.length){
  add('2 godziny','<span class="blue">2 zmiany</span> w ogłoszeniach<div class="paper"><small>14.12.2026<br>– 18.12.2026</small><b>Organizator konkursu</b><p>konkurs</p><span>JUŻ TYLKO DO KOŃCA TYGODNIA czekam…</span></div>')
  const grade=state.grades['1-bieżące']?.informatyka?.trim().split(/\s+/)[0]
  if(grade)add('3 godziny',`Dodano ocenę<div class="mark" onclick="period=1;kind='bieżące';go('grades')"><strong>${esc(grade)}</strong><div><b>14.12, informatyka</b><br>Aktywność</div></div>`)
@@ -267,6 +274,7 @@ function home(){
  add('15 godzin',`Wylosowano szczęśliwy numerek<br><button class="lucky" onclick="go('lucky')"><strong>♔</strong> Kliknij i sprawdź!</button>`)
  for(let [d,ls] of Object.entries(state.plan).sort().reverse())for(let l of ls)if(l.status==='sub'){
  add(new Date(d+'T12:00').toLocaleDateString('pl-PL'),`Dodano zastępstwo<div class="subdate">${new Date(d+'T12:00').toLocaleDateString('pl-PL',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</div><div class="replacement" onclick="day='${d}';view='Dzień';go('calendar')"><aside>${l.s}<br>${l.e}</aside><div>${esc(l.n)} → ${esc(l.sub)}</div></div>`)
+ }
  }
  return `<div class="bar refresh"><button aria-label="Odśwież" onclick="updated=Date.now();render()">⟳</button><span id="age">Uaktualniono: kilka sekund temu</span><button aria-label="Ukryj lub pokaż wpisy" onclick="hiddenFeed=!hiddenFeed;render()">${icon('eye')}</button></div>`+(hiddenFeed?'':posts.join(''))
 }
