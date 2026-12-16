@@ -343,7 +343,8 @@ function saveSub(i){
 }
 function lessonColor(l){
  const c=colors[l.status==='sub'?l.sub:l.n]
- return l.status==='cancel'?'#260b36':typeof c==='string'?c:'#5130ad'
+ const base=typeof c==='string'?c:'#5130ad'
+ return l.status==='cancel'?`color-mix(in srgb, ${base} 30%, black)`:base
 }
 function details(i){
  const l=dayPlan(day)[i],replacement=l.status==='sub',cancelled=l.status==='cancel'
